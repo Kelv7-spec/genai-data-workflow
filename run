@@ -1,0 +1,4 @@
+#!/bin/bash
+cd ~/genaidataworkflow
+export GEMINI_API_KEY="$(cat ~/.gemini_api_key)"
+.venv/bin/python classify.py
