@@ -1,26 +1,57 @@
 # GenAI data workflow
 
-A small example of using a generative AI model inside a data workflow. The script reads customer comments from a CSV file, asks Gemini to label each one as positive, negative or neutral, and saves the results to a new CSV.
+A small Python workflow that labels customer comments as positive, negative or neutral with Google's Gemini model, then compares the labels with a person's.
 
-It runs at no cost: Google Cloud Shell is free, and the Gemini API key comes from Google AI Studio's free tier with no billing account attached.
+```
+comments.csv -> check the data -> Gemini -> comments_labeled.csv -> evaluate.py
+                                                 human_labels.csv ------^
+```
 
-The comments in `comments.csv` are made up for this example.
+The 20 comments are made up for this example. This is a learning project, not a production system.
 
-## Files
+## What it handles
 
-- `comments.csv`: 20 sample comments (input)
-- `classify.py`: sends each comment to Gemini and saves `comments_labeled.csv`
-- `comments_labeled.csv`: the labeled output
-- `setkey`: stores your API key in your home folder, outside this repo
-- `run`: runs the classifier with your saved key
+- **Bad input:** stops if a column is missing or an id is repeated, and skips empty comments.
+- **Rate limits:** waits and retries when Gemini is busy, but stops at once on permanent errors such as a bad key.
+- **Interrupted runs:** saves after every comment, so a second run continues where the first stopped.
+- **Unexpected replies:** anything that isn't one of the three labels is saved as `unclear`.
+- **Quality:** `evaluate.py` shows agreement with human labels and lists every disagreement.
 
-## Running it
+## Run it
 
-1. Get a free API key at https://aistudio.google.com (do not add billing).
-2. `pip install -r requirements.txt`
-3. `bash setkey` and paste the key.
-4. `bash run`
+It needs Python 3.10 or later and a free API key from [Google AI Studio](https://aistudio.google.com) (no billing needed).
 
-The script waits a few seconds between requests to stay inside the free-tier rate limit, so 20 comments take about three minutes.
+```bash
+bash setkey     # saves the key in your home folder, outside this repo
+bash run        # labels comments.csv
+```
 
-To use a different model, set `GEMINI_MODEL` before running, for example `GEMINI_MODEL=gemini-flash-latest bash run`.
+`comments_labeled.csv` already holds a finished run. To label everything again, delete it first. To use other files:
+
+```bash
+bash run --input my_comments.csv --output my_labels.csv
+```
+
+Set `GEMINI_MODEL` to try a different model.
+
+## Check the quality
+
+Fill in the `human_label` column in `human_labels.csv` without looking at the model's answers, then run:
+
+```bash
+.venv/bin/python evaluate.py
+```
+
+## Tests
+
+```bash
+.venv/bin/python -m pytest -q
+```
+
+The tests use a fake Gemini client, so they need no key and no internet. GitHub runs them on every push.
+
+## Limits
+
+- 20 short English comments are too few to say how accurate the model is in general.
+- Sarcasm and mixed opinions are not covered.
+- Comments are sent to Google's API, so don't use it with personal or confidential data.
